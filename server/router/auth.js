@@ -1,3 +1,52 @@
+// ================= MENTOR SYSTEM =================
+// GET /mentors - List all mentors
+router.get('/mentors', async (req, res) => {
+    try {
+        const mentors = await User.find({ isMentor: true }).select('-password -cpassword -tokens');
+        res.json(mentors);
+    } catch (err) {
+        res.status(500).json({ error: 'Server error' });
+    }
+});
+
+// POST /mentor/review - Add rating & feedback to mentor
+router.post('/mentor/review', authenticate, async (req, res) => {
+    try {
+        const { mentorId, rating, feedback } = req.body;
+        if (!mentorId || !rating) {
+            return res.status(400).json({ error: 'Mentor and rating required' });
+        }
+        const mentor = await User.findById(mentorId);
+        if (!mentor || !mentor.isMentor) {
+            return res.status(404).json({ error: 'Mentor not found' });
+        }
+        // Add review
+        mentor.reviews.push({ studentId: req.userID, rating, feedback });
+        mentor.totalReviews = mentor.reviews.length;
+        mentor.mentorRating = mentor.reviews.reduce((sum, r) => sum + r.rating, 0) / mentor.totalReviews;
+        await mentor.save();
+        // Award points to mentor
+        await User.findByIdAndUpdate(mentorId, { $inc: { points: 5 } });
+        res.json({ message: 'Review added', mentor });
+    } catch (err) {
+        res.status(500).json({ error: 'Server error' });
+    }
+});
+
+// ================= LEADERBOARD =================
+// GET /leaderboard - Top users by points
+router.get('/leaderboard', async (req, res) => {
+    try {
+        const topUsers = await User.find().sort({ points: -1 }).limit(10).select('firstname lastname companyname points');
+        res.json(topUsers);
+    } catch (err) {
+        res.status(500).json({ error: 'Server error' });
+    }
+});
+
+// ================= CONTENT POSTING POINTS (EXAMPLE) =================
+// Call this logic wherever content is posted (e.g., alumni post):
+// await User.findByIdAndUpdate(req.userID, { $inc: { points: 2 } });
 const { response } = require('express');
 const express = require('express');
 const router = express.Router();
@@ -49,24 +98,29 @@ router.get('/',(req,res) =>{
 
 ///******ASYNC METHOD******/Registration part:-
 
-router.post('/register',async (req,res)=>{
-
-    const {firstname ,lastname ,email ,phone ,yearofadmission ,yearofgrad ,department ,dateofbirth ,employed ,designation ,companyname ,companylocation ,about ,password ,cpassword }= req.body;
+router.post('/register', async (req, res) => {
+    const allowedRoles = ["student", "faculty", "alumni"];
+    let {
+        firstname, lastname, email, phone, yearofadmission, yearofgrad, department, dateofbirth, employed, designation, companyname, companylocation, about, password, cpassword, role
+    } = req.body;
+    // Default role if not provided or invalid
+    if (!allowedRoles.includes(role)) {
+        role = "student";
+    }
     //^^ got data from user form / req.body.*
     console.log(req.body);// print data in logs
 
     //data validation
-    if(! firstname || ! lastname || ! email ||! phone ||! yearofadmission ||! yearofgrad ||! department ||! dateofbirth ||! employed ||! designation ||! companyname ||! companylocation ||! about ||! password ||! cpassword){
-       //if any of the feilds are empty then-->
-        return res.status(422).json({error:"pls fill all the required feilds"});
+    if (!firstname || !lastname || !email || !phone || !yearofadmission || !yearofgrad || !department || !dateofbirth || !employed || !designation || !companyname || !companylocation || !about || !password || !cpassword) {
+        //if any of the fields are empty then-->
+        return res.status(422).json({ error: "pls fill all the required feilds" });
     }
 
-    try{
-            //checking if email and phone already exists in database or not
-
-            //getting satatus of email and phone from data base
-        const userEmailAlreadyExistsStatus= await User.findOne({email:email})
-        const userPhoneAlreadyExistsStatus= await User.findOne({phone:phone})
+    try {
+        //checking if email and phone already exists in database or not
+        //getting status of email and phone from data base
+        const userEmailAlreadyExistsStatus = await User.findOne({ email: email })
+        const userPhoneAlreadyExistsStatus = await User.findOne({ phone: phone })
 
 
         if(userEmailAlreadyExistsStatus && userPhoneAlreadyExistsStatus){
@@ -78,16 +132,13 @@ router.post('/register',async (req,res)=>{
             return res.status(422).json({error:"Email already registered"});
         }else if(password != cpassword){
             return res.status(422).json({error:"please match the passwords"});
-        }else{ //if every thing is correct then create the doc and save the data
-
-            const user=new User({firstname ,lastname ,email ,phone ,yearofadmission ,yearofgrad ,department ,dateofbirth ,employed ,designation ,companyname ,companylocation ,about ,password ,cpassword}); //cereate a new doc in database
-
-        //password hashing function is called in userSchema.js , called it before save() method
-
-        await user.save(); //store data in that doc ^^^^^userRegisterStatus = True if data stored sucessfuly else false
-
-        
-        res.status(201).json({message:"*****data stored sucessfuly****"});
+        } else { //if everything is correct then create the doc and save the data
+            const user = new User({
+                firstname, lastname, email, phone, yearofadmission, yearofgrad, department, dateofbirth, employed, designation, companyname, companylocation, about, password, cpassword, role
+            }); //create a new doc in database
+            //password hashing function is called in userSchema.js , called it before save() method
+            await user.save(); //store data in that doc ^^^^^userRegisterStatus = True if data stored successfully else false
+            res.status(201).json({ message: "*****data stored sucessfuly****" });
         }
         
 
@@ -145,18 +196,18 @@ router.post('/signin',async(req,res)=>{
         //
 
 
-        if (!passswordMatch){//if password doesnt match
-
-            res.status(400).json({error:"user credential error"});
-
-        }else{
-            res.json({message:"logged in"});
+        if (!passswordMatch) { //if password doesn't match
+            res.status(400).json({ error: "user credential error" });
+        } else {
+            res.json({
+                id: userLoginIsMailPresentInDatabase._id,
+                name: userLoginIsMailPresentInDatabase.firstname + ' ' + userLoginIsMailPresentInDatabase.lastname,
+                role: userLoginIsMailPresentInDatabase.role
+            });
         }
-
-        }else{
-            res.status(400).json({error:"user credential error"});
-
-        }
+    } else {
+        res.status(400).json({ error: "user credential error" });
+    }
     }catch(err){
         console.log(err);
     }

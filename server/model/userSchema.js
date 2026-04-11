@@ -2,6 +2,21 @@ const mongoose=require("mongoose")
 const bcrypt=require("bcryptjs");
 const jwt=require('jsonwebtoken');
 
+const reviewSchema = new mongoose.Schema({
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    rating: { type: Number, min: 1, max: 5 },
+    feedback: String
+}, { _id: false });
+
+const timelineStepSchema = new mongoose.Schema({
+    title: String,
+    company: String,
+    startDate: Date,
+    endDate: Date,
+    description: String,
+    visibility: { type: String, enum: ['public', 'private'], default: 'public' }
+}, { _id: false });
+
 const userSchema = new mongoose.Schema({
     firstname: {
         type:String,
@@ -96,7 +111,23 @@ const userSchema = new mongoose.Schema({
                 required:true
             }
         }
-    ]
+    ],
+    // Mentor system fields
+    isMentor: { type: Boolean, default: false },
+    mentorRating: { type: Number, default: 0 },
+    totalReviews: { type: Number, default: 0 },
+    reviews: [reviewSchema],
+
+    // Role-based access control
+    role: {
+        type: String,
+        enum: ["student", "faculty", "alumni"],
+        default: "student"
+    },
+    // Leaderboard
+    points: { type: Number, default: 0 },
+    // Career timeline
+    timeline: [timelineStepSchema]
 
 })
 

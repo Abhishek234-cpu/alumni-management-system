@@ -16,7 +16,9 @@ require("./db/conn"); // database connection
 
 app.use(express.json());
 
+
 app.use(require('./router/auth'));//linking router files
+app.use(require('./router/jobRoutes'));
 
 // const PORT = process.env.PORT;
 const port=3000;
